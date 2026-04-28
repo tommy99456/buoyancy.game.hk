@@ -1,0 +1,884 @@
+﻿<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>浮力小船平衡挑戰 Buoyancy Balance Game</title>
+  <style>
+    :root {
+      --bg: #d9f0fb;
+      --panel: #f8fbff;
+      --ink: #16324f;
+      --accent: #f39c12;
+      --up: #7ad3ef;
+      --ok: #1f9d55;
+      --warn: #d64545;
+      --ship: #7a4f2f;
+      --ship-dark: #4f311b;
+      --water1: #48b8d9;
+      --water2: #2d98b8;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+      color: var(--ink);
+      background: radial-gradient(circle at 20% 10%, #ecf9ff 0%, #d7eef9 50%, #c2e2f0 100%);
+      min-height: 100vh;
+      padding: 20px;
+    }
+
+    .app {
+      max-width: 1180px;
+      margin: 0 auto;
+      display: grid;
+      gap: 16px;
+      grid-template-columns: 320px 1fr;
+    }
+
+    .card {
+      background: var(--panel);
+      border-radius: 18px;
+      box-shadow: 0 8px 20px rgba(22, 50, 79, 0.12);
+      padding: 16px;
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: 1.4rem;
+    }
+
+    h2 {
+      margin: 8px 0;
+      font-size: 1.05rem;
+    }
+
+    p { margin: 8px 0; }
+
+    .dock {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    .cargo {
+      border: 2px solid #d8e4ef;
+      border-radius: 12px;
+      padding: 8px 10px;
+      background: #fff;
+      cursor: grab;
+      user-select: none;
+      font-weight: 700;
+      transition: transform .12s ease, border-color .12s ease;
+    }
+
+    .cargo-head {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: .95rem;
+    }
+
+    .cargo-icon {
+      width: 26px;
+      height: 26px;
+      flex: 0 0 26px;
+      object-fit: contain;
+    }
+
+    .cargo small {
+      display: block;
+      margin-top: 4px;
+      font-weight: 600;
+      color: #4b647a;
+      padding-left: 34px;
+    }
+
+    .cargo.selected,
+    .cargo:hover {
+      border-color: #76a9d5;
+      transform: translateY(-2px);
+    }
+
+    .main {
+      display: grid;
+      grid-template-rows: auto auto 1fr;
+      gap: 12px;
+    }
+
+    .hud {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+    }
+
+    .metric {
+      background: #fff;
+      border-radius: 12px;
+      padding: 10px;
+      border: 1px solid #d7e5f2;
+    }
+
+    .metric .label {
+      font-size: .8rem;
+      color: #5b7288;
+    }
+
+    .metric .value {
+      font-size: 1.08rem;
+      font-weight: 800;
+      margin-top: 2px;
+    }
+
+    .scene {
+      position: relative;
+      height: 420px;
+      overflow: hidden;
+      border-radius: 18px;
+      border: 1px solid #c9deec;
+      background: linear-gradient(180deg, #c7eefd 0%, #b6e6f7 48%, #72d0ea 49%, #2fa8ca 100%);
+    }
+
+    .win-overlay {
+      position: absolute;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: rgba(10, 39, 62, .36);
+      z-index: 20;
+      padding: 14px;
+    }
+
+    .win-overlay.show { display: flex; }
+
+    .win-card {
+      min-width: 260px;
+      max-width: 420px;
+      text-align: center;
+      background: #ffffff;
+      border: 2px solid #cae3f4;
+      border-radius: 14px;
+      padding: 14px;
+      box-shadow: 0 12px 22px rgba(10, 39, 62, .22);
+    }
+
+    .win-title {
+      margin: 0 0 8px;
+      font-size: 1.2rem;
+      color: #18674a;
+      font-weight: 900;
+    }
+
+    .sun {
+      position: absolute;
+      top: 16px;
+      right: 18px;
+      width: 62px;
+      height: 62px;
+      background: #ffd34e;
+      border-radius: 50%;
+      box-shadow: 0 0 0 8px rgba(255, 211, 78, .25);
+      z-index: 1;
+    }
+
+    .water {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 52%;
+      background:
+        repeating-linear-gradient(-8deg, rgba(255, 255, 255, .22), rgba(255, 255, 255, .22) 10px, transparent 10px, transparent 26px),
+        linear-gradient(180deg, var(--water1), var(--water2));
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    .boat-wrap {
+      position: absolute;
+      left: 50%;
+      bottom: 96px;
+      width: 460px;
+      height: 170px;
+      transform-origin: 50% 70%;
+      margin-left: -230px;
+      transition: transform .4s ease;
+      z-index: 4;
+    }
+
+    .side-meter {
+      position: absolute;
+      top: 52px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      font-size: .82rem;
+      font-weight: 800;
+      color: #12324d;
+      background: rgba(255, 255, 255, .9);
+      border: 1px solid #d3e3ef;
+      box-shadow: 0 2px 8px rgba(14, 52, 78, .14);
+      z-index: 7;
+      white-space: nowrap;
+    }
+
+    .side-meter.left { left: 16px; }
+    .side-meter.right { right: 16px; }
+
+    .force-legend {
+      position: absolute;
+      top: 8px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(255, 255, 255, .95);
+      border: 1px solid #d3e3ef;
+      border-radius: 12px;
+      padding: 8px 10px;
+      font-size: .8rem;
+      font-weight: 700;
+      color: #2b4a63;
+      z-index: 8;
+      line-height: 1.35;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+
+    .legend-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    .legend-dot.orange { background: #f58025; }
+    .legend-dot.blue { background: #49c3e7; }
+
+    .boat {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 10px;
+      margin: 0 auto;
+      width: 460px;
+      height: 120px;
+    }
+
+    .hull {
+      position: absolute;
+      left: 42px;
+      right: 42px;
+      bottom: 0;
+      height: 72px;
+      background: linear-gradient(180deg, #8a5a36 0%, #6b4328 100%);
+      clip-path: polygon(0 28%, 100% 28%, 86% 100%, 14% 100%);
+      border-bottom: 5px solid var(--ship-dark);
+    }
+
+    .deck {
+      position: absolute;
+      left: 60px;
+      right: 60px;
+      bottom: 62px;
+      height: 16px;
+      border-radius: 12px;
+      background: #5e3a22;
+    }
+
+    #slots {
+      position: absolute;
+      inset: 0;
+      z-index: 5;
+    }
+
+    .slot {
+      position: absolute;
+      top: 0;
+      width: 46px;
+      height: 46px;
+      border: 2px dashed rgba(255, 255, 255, .55);
+      border-radius: 10px;
+      transform: translate(-50%, -50%);
+      display: grid;
+      place-items: center;
+      color: #fff;
+      font-size: .78rem;
+      font-weight: 800;
+      transition: background .2s ease, border-color .2s ease;
+      cursor: pointer;
+    }
+
+    .slot.over {
+      background: rgba(255, 255, 255, .16);
+      border-color: #fff;
+    }
+
+    .slot.filled {
+      border-style: solid;
+      border-color: rgba(255, 255, 255, .85);
+      background: rgba(18, 37, 54, .16);
+    }
+
+    .crate {
+      width: 38px;
+      height: 38px;
+      border-radius: 8px;
+      background: linear-gradient(145deg, #d0d4d8, #9ea6af);
+      border: 2px solid #7e8792;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .crate .cargo-icon {
+      width: 22px;
+      height: 22px;
+    }
+
+    .force {
+      position: absolute;
+      top: 84px;
+      width: 0;
+      height: 0;
+      transform: translateX(-50%);
+      pointer-events: none;
+      transition: left .35s ease;
+      z-index: 6;
+    }
+
+    .force .line {
+      width: 8px;
+      border-radius: 6px;
+      margin: 0 auto;
+    }
+
+    .force.down .line {
+      height: 34px;
+      background: linear-gradient(180deg, #ffb255, #f58025);
+    }
+
+    .force.up .line {
+      height: 34px;
+      background: linear-gradient(180deg, #8de8ff, #49c3e7);
+    }
+
+    .force.down::after,
+    .force.up::after {
+      content: "";
+      display: block;
+      margin: 0 auto;
+      width: 0;
+      height: 0;
+      border-left: 14px solid transparent;
+      border-right: 14px solid transparent;
+    }
+
+    .force.down::after { border-top: 18px solid #f58025; }
+    .force.up::after { border-bottom: 18px solid #49c3e7; }
+
+    .force.up { top: 332px; }
+
+    .tag {
+      margin-top: 4px;
+      white-space: nowrap;
+      font-size: .8rem;
+      font-weight: 800;
+      transform: translateX(-45%);
+    }
+
+    .force.down .tag { color: #b45d10; }
+    .force.up .tag { color: #127a99; }
+
+    .status {
+      padding: 10px 14px;
+      border-radius: 12px;
+      font-weight: 800;
+      display: inline-block;
+      color: #fff;
+      background: var(--ok);
+    }
+
+    .status.warn { background: var(--warn); }
+
+    .tips {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 12px;
+      align-items: center;
+      margin-top: 10px;
+    }
+
+    .btn {
+      border: 0;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-weight: 800;
+      cursor: pointer;
+      background: #194f78;
+      color: #fff;
+    }
+
+    .btn.secondary { background: #527fa2; }
+
+    .note {
+      font-size: .92rem;
+      line-height: 1.45;
+      background: #f1f8ff;
+      border: 1px solid #d2e4f3;
+      border-radius: 12px;
+      padding: 10px;
+    }
+
+    .reference-img {
+      margin-top: 10px;
+      width: 100%;
+      border-radius: 12px;
+      border: 1px solid #c9ddea;
+    }
+
+    @media (max-width: 980px) {
+      .app { grid-template-columns: 1fr; }
+      .hud { grid-template-columns: 1fr 1fr; }
+      .scene { height: 440px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="card">
+      <h1>小船平衡挑戰<br />Buoyancy Captain</h1>
+      <p>把貨物拖到船上，令 <b>重心 CG</b> 和 <b>浮心 CB</b> 盡量對齊，保持船身穩定。</p>
+      <p><b>任務</b>：把 <span id="goalText">至少 4 件貨物</span> 放好，並維持穩定 <span id="goalSec">5</span> 秒。</p>
+      <p><b>失敗規則</b>：左右重量差 <b>超過 3 kg</b>，即時翻船。</p>
+
+      <h2>貨物區 Cargo Dock</h2>
+      <div id="dock" class="dock"></div>
+
+      <div class="tips">
+        <button class="btn" id="resetBtn">重設關卡 Reset</button>
+        <button class="btn secondary" id="nextBtn">下一關 Next</button>
+      </div>
+
+      <div class="note" style="margin-top:10px;">
+        教學重點：
+        <br />1) 重力向下、浮力向上。
+        <br />2) 貨物偏一邊，重心偏移，船會傾。
+        <br />3) 平衡擺放可令回正力矩增加。
+      </div>
+
+      <img class="reference-img" src="reference.png" alt="參考圖：重心與浮力說明" />
+    </aside>
+
+    <section class="main">
+      <div class="hud">
+        <div class="metric">
+          <div class="label">穩定狀態 Stability</div>
+          <div class="value"><span id="status" class="status">穩定 Stable</span></div>
+        </div>
+        <div class="metric">
+          <div class="label">船身傾角 Heel Angle</div>
+          <div class="value" id="angleValue">0.0°</div>
+        </div>
+        <div class="metric">
+          <div class="label">重心偏移 CG Offset</div>
+          <div class="value" id="cgValue">0.0</div>
+        </div>
+        <div class="metric">
+          <div class="label">左右重量差 Side Difference</div>
+          <div class="value" id="diffValue">0.0 kg</div>
+        </div>
+      </div>
+
+      <div class="scene">
+        <div id="winOverlay" class="win-overlay" role="dialog" aria-live="polite">
+          <div class="win-card">
+            <p class="win-title">通關成功 Passed</p>
+            <p id="winText">你已完成本關平衡挑戰。</p>
+            <button class="btn" id="nextLevelWinBtn">進入下一關 Next Level</button>
+          </div>
+        </div>
+        <div id="leftMassShip" class="side-meter left">左舷 Left: 0.0 kg</div>
+        <div id="rightMassShip" class="side-meter right">右舷 Right: 0.0 kg</div>
+        <div class="force-legend">
+          <div class="legend-item"><span class="legend-dot orange"></span>橙色箭咀（重力）：哪邊較重，就向哪邊偏移</div>
+          <div class="legend-item"><span class="legend-dot blue"></span>淺藍箭咀（浮力）：向重力相反方向偏移（向上）</div>
+        </div>
+        <div class="sun"></div>
+        <div id="gravityForce" class="force down">
+          <div class="line"></div>
+          <div class="tag">Gravity 重力</div>
+        </div>
+        <div id="buoyancyForce" class="force up">
+          <div class="line"></div>
+          <div class="tag">Buoyancy 浮力</div>
+        </div>
+
+        <div id="boatWrap" class="boat-wrap">
+          <div class="boat">
+            <div class="deck"></div>
+            <div class="hull"></div>
+            <div id="slots"></div>
+          </div>
+        </div>
+
+        <div class="water"></div>
+      </div>
+
+      <div class="card note" id="feedback">
+        把貨物平均分配到左右兩邊，觀察箭咀是否更接近同一直線。
+      </div>
+      <div class="card note" id="missionPanel">
+        任務進度 Mission: <span id="missionValue">0.0 / 5.0 s</span>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const levels = [
+      { name: "Level 1", minCargo: 4, stableSeconds: 5, masses: [1, 1, 1, 1, 2, 2] },
+      { name: "Level 2", minCargo: 5, stableSeconds: 6, masses: [1, 1, 2, 2, 3, 3] },
+      { name: "Level 3", minCargo: 6, stableSeconds: 7, masses: [1, 2, 2, 3, 3, 4, 4] }
+    ];
+
+    const cargoTypes = [
+      {
+        name: "石頭 Rock",
+        icon: `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><defs><linearGradient id='g' x1='0' x2='1' y1='0' y2='1'><stop stop-color='%23d8dde3'/><stop offset='1' stop-color='%23919aa4'/></linearGradient></defs><path d='M11 40L18 24l16-8 14 8 6 16-9 13H20z' fill='url(%23g)' stroke='%23757f89' stroke-width='3'/></svg>`
+      },
+      {
+        name: "木箱 Box",
+        icon: `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect x='12' y='12' width='40' height='40' rx='6' fill='%23c78843' stroke='%23714520' stroke-width='4'/><path d='M12 25h40M12 39h40M32 12v40' stroke='%239f632f' stroke-width='4'/></svg>`
+      },
+      {
+        name: "油桶 Barrel",
+        icon: `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><ellipse cx='32' cy='14' rx='15' ry='6' fill='%23bb7b3b'/><path d='M17 14h30v34H17z' fill='%23d0924f'/><ellipse cx='32' cy='48' rx='15' ry='6' fill='%23b17337'/><path d='M17 24h30M17 34h30' stroke='%23895428' stroke-width='4'/></svg>`
+      }
+    ];
+
+    const slotX = [-168, -112, -56, 0, 56, 112, 168];
+    const arrowRange = 188;
+    const hullMass = 7;
+
+    const dockEl = document.getElementById("dock");
+    const slotsEl = document.getElementById("slots");
+    const boatWrap = document.getElementById("boatWrap");
+    const gravityForce = document.getElementById("gravityForce");
+    const buoyancyForce = document.getElementById("buoyancyForce");
+    const statusEl = document.getElementById("status");
+    const angleValueEl = document.getElementById("angleValue");
+    const cgValueEl = document.getElementById("cgValue");
+    const diffValueEl = document.getElementById("diffValue");
+    const leftMassShipEl = document.getElementById("leftMassShip");
+    const rightMassShipEl = document.getElementById("rightMassShip");
+    const winOverlayEl = document.getElementById("winOverlay");
+    const winTextEl = document.getElementById("winText");
+    const nextLevelWinBtn = document.getElementById("nextLevelWinBtn");
+    const missionValueEl = document.getElementById("missionValue");
+    const feedbackEl = document.getElementById("feedback");
+    const goalTextEl = document.getElementById("goalText");
+    const goalSecEl = document.getElementById("goalSec");
+    const resetBtn = document.getElementById("resetBtn");
+    const nextBtn = document.getElementById("nextBtn");
+
+    let levelIndex = 0;
+    let cargos = [];
+    let placed = new Map();
+    let selectedCargoId = null;
+    let stableTimer = 0;
+    let missionFailed = false;
+    let levelPassed = false;
+    let lastFrame = performance.now();
+
+    function clamp(v, min, max) {
+      return Math.max(min, Math.min(max, v));
+    }
+
+    function toDataUri(svg) {
+      return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+    }
+
+    function setupLevel(index) {
+      levelIndex = (index + levels.length) % levels.length;
+      const level = levels[levelIndex];
+      goalTextEl.textContent = `至少 ${level.minCargo} 件貨物`;
+      goalSecEl.textContent = String(level.stableSeconds);
+
+      cargos = level.masses.map((mass, i) => ({
+        id: `cargo-${i + 1}`,
+        name: `貨物 ${String.fromCharCode(65 + i)}`,
+        mass,
+        typeName: cargoTypes[i % cargoTypes.length].name,
+        icon: toDataUri(cargoTypes[i % cargoTypes.length].icon)
+      }));
+
+      placed = new Map();
+      selectedCargoId = null;
+      stableTimer = 0;
+      missionFailed = false;
+      levelPassed = false;
+      winOverlayEl.classList.remove("show");
+
+      renderDock();
+      renderSlots();
+      updatePhysics(0);
+      feedbackEl.textContent = `現在是 ${level.name}：先放置貨物，再嘗試令船保持平衡。`;
+    }
+
+    function getCargoById(id) {
+      return cargos.find(c => c.id === id);
+    }
+
+    function getPlacedCount() {
+      return placed.size;
+    }
+
+    function renderDock() {
+      dockEl.innerHTML = "";
+      const placedIds = new Set(placed.values());
+      cargos.forEach(c => {
+        if (placedIds.has(c.id)) return;
+        const card = document.createElement("div");
+        card.className = "cargo" + (selectedCargoId === c.id ? " selected" : "");
+        card.draggable = true;
+        card.dataset.cargoId = c.id;
+        card.innerHTML = `<div class="cargo-head"><img class="cargo-icon" src="${c.icon}" alt="${c.typeName}" /><span>${c.typeName}</span></div><small>${c.mass} kg</small>`;
+
+        card.addEventListener("click", () => {
+          selectedCargoId = selectedCargoId === c.id ? null : c.id;
+          renderDock();
+        });
+
+        card.addEventListener("dragstart", ev => {
+          ev.dataTransfer.setData("text/plain", c.id);
+        });
+
+        dockEl.appendChild(card);
+      });
+    }
+
+    function unplaceCargo(cargoId) {
+      for (const [slot, id] of placed.entries()) {
+        if (id === cargoId) {
+          placed.delete(slot);
+          break;
+        }
+      }
+    }
+
+    function placeCargo(slotIndex, cargoId) {
+      if (!cargoId) return;
+      unplaceCargo(cargoId);
+      placed.set(slotIndex, cargoId);
+      selectedCargoId = null;
+      renderDock();
+      renderSlots();
+    }
+
+    function renderSlots() {
+      slotsEl.innerHTML = "";
+
+      slotX.forEach((x, i) => {
+        const slot = document.createElement("div");
+        slot.className = "slot";
+        slot.style.left = `calc(50% + ${x}px)`;
+        slot.style.top = "44px";
+        slot.dataset.slot = String(i);
+
+        const cargoId = placed.get(i);
+        if (cargoId) {
+          slot.classList.add("filled");
+          const cargo = getCargoById(cargoId);
+          const crate = document.createElement("div");
+          crate.className = "crate";
+          crate.draggable = true;
+          crate.dataset.cargoId = cargo.id;
+          crate.innerHTML = `<img class="cargo-icon" src="${cargo.icon}" alt="${cargo.typeName}" />`;
+          crate.title = `${cargo.name} (${cargo.mass} kg)`;
+
+          crate.addEventListener("click", ev => {
+            ev.stopPropagation();
+            unplaceCargo(cargo.id);
+            renderDock();
+            renderSlots();
+          });
+
+          crate.addEventListener("dragstart", ev => {
+            ev.dataTransfer.setData("text/plain", cargo.id);
+          });
+
+          slot.appendChild(crate);
+        } else {
+          slot.textContent = i + 1;
+        }
+
+        slot.addEventListener("dragover", ev => {
+          ev.preventDefault();
+          slot.classList.add("over");
+        });
+
+        slot.addEventListener("dragleave", () => {
+          slot.classList.remove("over");
+        });
+
+        slot.addEventListener("drop", ev => {
+          ev.preventDefault();
+          slot.classList.remove("over");
+          const cargoIdDropped = ev.dataTransfer.getData("text/plain");
+          if (cargoIdDropped) placeCargo(i, cargoIdDropped);
+        });
+
+        slot.addEventListener("click", () => {
+          if (selectedCargoId) placeCargo(i, selectedCargoId);
+        });
+
+        slotsEl.appendChild(slot);
+      });
+    }
+
+    function computePhysics() {
+      let totalMass = hullMass;
+      let momentX = 0;
+      let leftMass = 0;
+      let rightMass = 0;
+
+      for (const [slotIndex, cargoId] of placed.entries()) {
+        const cargo = getCargoById(cargoId);
+        if (!cargo) continue;
+        totalMass += cargo.mass;
+        const x = slotX[slotIndex];
+        momentX += cargo.mass * x;
+        if (x < 0) leftMass += cargo.mass;
+        if (x > 0) rightMass += cargo.mass;
+      }
+
+      const cgX = momentX / totalMass;
+      const sideImbalance = rightMass - leftMass;
+      const imbalanceAbs = Math.abs(sideImbalance);
+      const totalCargoMass = cargos.reduce((sum, c) => sum + c.mass, 0);
+      const maxImbalance = Math.max(1, totalCargoMass);
+      const imbalanceRatio = clamp(sideImbalance / maxImbalance, -1, 1);
+      const angle = clamp(cgX * 0.16 + sideImbalance * 0.65, -22, 22);
+      const cbX = clamp(-cgX * 0.9, -130, 130);
+      const alignGap = Math.abs(cgX - cbX);
+      const stable = Math.abs(angle) <= 6 && alignGap <= 18;
+      const gravityDisplayX = imbalanceRatio * arrowRange;
+      const buoyancyDisplayX = -imbalanceRatio * arrowRange;
+
+      return {
+        cgX,
+        cbX,
+        angle,
+        stable,
+        alignGap,
+        leftMass,
+        rightMass,
+        imbalanceAbs,
+        sideImbalance,
+        gravityDisplayX,
+        buoyancyDisplayX
+      };
+    }
+
+    function updateFeedback(physics, missionComplete, dt) {
+      const level = levels[levelIndex];
+      if (missionComplete) {
+        feedbackEl.textContent = "成功！你把重心和浮心維持在可回正範圍，船保持穩定。按「下一關」挑戰更重貨物。";
+        return;
+      }
+
+      if (missionFailed) {
+        const side = physics.sideImbalance > 0 ? "右" : "左";
+        feedbackEl.textContent = `任務失敗：${side}邊比另一邊重超過 3 kg，船已即時翻側。請按「重設關卡」再挑戰。`;
+        return;
+      }
+
+      if (getPlacedCount() < level.minCargo) {
+        feedbackEl.textContent = `先至少放置 ${level.minCargo} 件貨物，再開始計時穩定挑戰。`;
+        return;
+      }
+
+      if (!physics.stable) {
+        stableTimer = 0;
+        const side = physics.angle > 0 ? "右" : "左";
+        feedbackEl.textContent = `船向${side}邊傾斜。試把較重貨物移到另一邊，令 CG 靠近中央。`;
+      } else if (dt > 0) {
+        feedbackEl.textContent = "很好，保持住。當 CG 與 CB 更接近同一垂直線，回正效果會更明顯。";
+      }
+    }
+
+    function updatePhysics(dt) {
+      const physics = computePhysics();
+      const overLimit = physics.imbalanceAbs > 3;
+      if (!missionFailed && overLimit && getPlacedCount() > 0) missionFailed = true;
+
+      const shownAngle = missionFailed ? (physics.sideImbalance >= 0 ? 55 : -55) : physics.angle;
+      boatWrap.style.transform = `rotate(${shownAngle}deg)`;
+      gravityForce.style.left = `calc(50% + ${physics.gravityDisplayX}px)`;
+      buoyancyForce.style.left = `calc(50% + ${physics.buoyancyDisplayX}px)`;
+
+      angleValueEl.textContent = `${shownAngle.toFixed(1)}°`;
+      cgValueEl.textContent = `${physics.cgX.toFixed(1)} px`;
+      diffValueEl.textContent = `${physics.imbalanceAbs.toFixed(1)} kg`;
+      leftMassShipEl.textContent = `左舷 Left: ${physics.leftMass.toFixed(1)} kg`;
+      rightMassShipEl.textContent = `右舷 Right: ${physics.rightMass.toFixed(1)} kg`;
+
+      const level = levels[levelIndex];
+      const canCount = getPlacedCount() >= level.minCargo;
+
+      if (!missionFailed && !levelPassed && canCount && physics.stable) {
+        stableTimer += dt;
+      } else if (!physics.stable || missionFailed) {
+        stableTimer = 0;
+      }
+
+      const missionComplete = !missionFailed && stableTimer >= level.stableSeconds;
+      if (missionComplete && !levelPassed) {
+        levelPassed = true;
+        winTextEl.textContent = `你已完成 ${level.name}，做得好。按按鈕進入下一關。`;
+        winOverlayEl.classList.add("show");
+      }
+
+      missionValueEl.textContent = missionFailed
+        ? "FAILED"
+        : levelPassed
+          ? "PASSED"
+          : `${stableTimer.toFixed(1)} / ${level.stableSeconds.toFixed(1)} s`;
+
+      if (missionFailed) {
+        statusEl.textContent = "翻船 Failed";
+        statusEl.classList.add("warn");
+      } else if (levelPassed) {
+        statusEl.textContent = "通關 Passed";
+        statusEl.classList.remove("warn");
+      } else {
+        statusEl.textContent = physics.stable ? "穩定 Stable" : "傾側 Tipping";
+        statusEl.classList.toggle("warn", !physics.stable);
+      }
+
+      updateFeedback(physics, missionComplete, dt);
+    }
+
+    function tick(now) {
+      const dt = Math.min(0.05, (now - lastFrame) / 1000);
+      lastFrame = now;
+      updatePhysics(dt);
+      requestAnimationFrame(tick);
+    }
+
+    resetBtn.addEventListener("click", () => setupLevel(levelIndex));
+    nextBtn.addEventListener("click", () => setupLevel(levelIndex + 1));
+    nextLevelWinBtn.addEventListener("click", () => setupLevel(levelIndex + 1));
+
+    setupLevel(0);
+    requestAnimationFrame(tick);
+  </script>
+</body>
+</html>
